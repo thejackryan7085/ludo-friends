@@ -221,45 +221,8 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     match /users/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
-      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+  allow read, write: if request.auth != null && request.auth.uid == userId;
 
-      allow create: if isSignedIn()
-        && isValidId(userId)
-        && request.auth.uid == userId
-        && isValidUser(incoming())
-        && incoming().uid == request.auth.uid
-        && incoming().gamesPlayed == 0
-        && incoming().gamesWon == 0
-        && incoming().gamesLost == 0
-        && incoming().lastMatchId == ''
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-
-      allow update: if isSignedIn()
-        && isValidId(userId)
-        && request.auth.uid == userId
-        && isValidUser(incoming())
-        && incoming().uid == existing().uid
-        && incoming().playerCode == existing().playerCode
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          // Action 1: Profile update (name, avatar, guest upgrade)
-          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'avatarId', 'isGuest', 'updatedAt'])
-          ||
-          // Action 2: Match stat increment coupled atomically with a new matchHistory document
-          (
-            incoming().diff(existing()).affectedKeys().hasOnly(['gamesPlayed', 'gamesWon', 'gamesLost', 'lastMatchId', 'updatedAt'])
-            && incoming().gamesPlayed == existing().gamesPlayed + 1
-            && (incoming().gamesWon == existing().gamesWon || incoming().gamesWon == existing().gamesWon + 1)
-            && (incoming().gamesLost == existing().gamesLost || incoming().gamesLost == existing().gamesLost + 1)
-            && incoming().lastMatchId != ''
-            && incoming().lastMatchId != existing().lastMatchId
-            && existsAfter(/databases/$(database)/documents/matchHistory/$(incoming().lastMatchId))
-          )
-        );
-    }
 
     match /rooms/{roomId} {
       allow get: if isSignedIn() && isValidRoomCode(roomId);
