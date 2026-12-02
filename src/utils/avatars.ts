@@ -1,4 +1,6 @@
 import type { AvatarId } from '../engine/ludoEngine';
+import crestImg from '../assets/images/ludo_crest_emblem_1796210617626.jpg';
+import heroImg from '../assets/images/hero_board_showcase_1796210618547.jpg';
 
 export interface AvatarOption {
   id: AvatarId;
@@ -9,8 +11,8 @@ export interface AvatarOption {
   initials: string;
 }
 
-export const BRAND_CREST_SRC = '/src/assets/images/ludo_crest_emblem_1796210617626.jpg';
-export const HERO_SHOWCASE_SRC = '/src/assets/images/hero_board_showcase_1796210618547.jpg';
+export const BRAND_CREST_SRC = crestImg;
+export const HERO_SHOWCASE_SRC = heroImg;
 
 export const AVATAR_OPTIONS: AvatarOption[] = [
   {
@@ -63,5 +65,10 @@ export const AVATAR_OPTIONS: AvatarOption[] = [
 ];
 
 export function getAvatarOption(avatarId: string): AvatarOption {
-  return AVATAR_OPTIONS.find((a) => a.id === avatarId) ?? AVATAR_OPTIONS[0];
+  return AVATAR_OPTIONS.find((option) => option.id === avatarId) ?? AVATAR_OPTIONS[0];
+}
+
+export function resolveAvatarSrc(avatarId?: string | null): string | undefined {
+  if (!avatarId) return undefined;
+  return getAvatarOption(avatarId).imageSrc;
 }
