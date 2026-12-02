@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Cinzel', Georgia, serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: #070B18;
+    color: #F1F5F9;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    overflow-x: hidden;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, rgba(79, 70, 229, 0.14), transparent 70%),
+      radial-gradient(800px 500px at 90% 10%, rgba(245, 158, 11, 0.08), transparent 65%),
+      #070B18;
+    min-height: 100dvh;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes dice-tumble {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-14deg) scale(1.08); }
+  50% { transform: rotate(12deg) scale(0.95); }
+  75% { transform: rotate(-8deg) scale(1.06); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes float-up {
+  0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+  18% { opacity: 1; transform: translateY(0px) scale(1); }
+  82% { opacity: 1; transform: translateY(-8px) scale(1); }
+  100% { opacity: 0; transform: translateY(-18px) scale(0.96); }
+}
+
+.animate-dice-tumble {
+  animation: dice-tumble 0.36s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-float-up {
+  animation: float-up 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-dice-tumble,
+  .animate-float-up {
+    animation: none;
+  }
+}

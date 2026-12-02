@@ -1,0 +1,512 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe player profile and aggregate match statistics.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "playerCode": {
+          "type": "string",
+          "pattern": "^LF-[A-Z0-9]{6}$",
+          "maxLength": 12
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["lion", "phoenix", "falcon", "wolf", "crown", "gem"],
+          "maxLength": 24
+        },
+        "isGuest": {
+          "type": "boolean"
+        },
+        "gamesPlayed": {
+          "type": "number"
+        },
+        "gamesWon": {
+          "type": "number"
+        },
+        "gamesLost": {
+          "type": "number"
+        },
+        "lastMatchId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "playerCode",
+        "username",
+        "avatarId",
+        "isGuest",
+        "gamesPlayed",
+        "gamesWon",
+        "gamesLost",
+        "lastMatchId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Private online multiplayer waiting lobby room.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6}$",
+          "maxLength": 6
+        },
+        "hostUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "maxPlayers": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "playing", "closed", "expired"],
+          "maxLength": 16
+        },
+        "gameId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "playerCount": {
+          "type": "number"
+        },
+        "playerUids": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "hostUid",
+        "maxPlayers",
+        "status",
+        "gameId",
+        "playerCount",
+        "playerUids",
+        "createdAt",
+        "updatedAt",
+        "expiresAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "A player slot occupied inside a private waiting room.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6}$",
+          "maxLength": 6
+        },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["lion", "phoenix", "falcon", "wolf", "crown", "gem"],
+          "maxLength": 24
+        },
+        "color": {
+          "type": "string",
+          "enum": ["red", "green", "yellow", "blue"],
+          "maxLength": 10
+        },
+        "seatIndex": {
+          "type": "number"
+        },
+        "isHost": {
+          "type": "boolean"
+        },
+        "isReady": {
+          "type": "boolean"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "uid",
+        "username",
+        "avatarId",
+        "color",
+        "seatIndex",
+        "isHost",
+        "isReady",
+        "connected",
+        "joinedAt",
+        "lastSeenAt"
+      ]
+    },
+    "Game": {
+      "title": "Game",
+      "description": "Real-time multiplayer Ludo match state.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "roomId": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{6}$",
+          "maxLength": 6
+        },
+        "hostUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["playing", "finished", "abandoned"],
+          "maxLength": 16
+        },
+        "playerOrder": {
+          "type": "array"
+        },
+        "playerUids": {
+          "type": "array"
+        },
+        "currentTurnColor": {
+          "type": "string",
+          "enum": ["red", "green", "yellow", "blue"],
+          "maxLength": 10
+        },
+        "currentTurnUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "turnPhase": {
+          "type": "string",
+          "enum": ["ROLL", "MOVE", "FINISHED"],
+          "maxLength": 16
+        },
+        "diceValue": {
+          "type": "number"
+        },
+        "consecutiveSixes": {
+          "type": "number"
+        },
+        "turnSequence": {
+          "type": "number"
+        },
+        "lastActionText": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "lastRollNonce": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "winnerColor": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "winnerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "rankings": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "gameId",
+        "roomId",
+        "hostUid",
+        "status",
+        "playerOrder",
+        "playerUids",
+        "currentTurnColor",
+        "currentTurnUid",
+        "turnPhase",
+        "diceValue",
+        "consecutiveSixes",
+        "turnSequence",
+        "lastActionText",
+        "lastRollNonce",
+        "winnerColor",
+        "winnerUid",
+        "rankings",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GamePlayer": {
+      "title": "GamePlayer",
+      "description": "Token positions and connection status for a participant in a match.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["lion", "phoenix", "falcon", "wolf", "crown", "gem"],
+          "maxLength": 24
+        },
+        "color": {
+          "type": "string",
+          "enum": ["red", "green", "yellow", "blue"],
+          "maxLength": 10
+        },
+        "tokens": {
+          "type": "array"
+        },
+        "finishedCount": {
+          "type": "number"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "forfeited": {
+          "type": "boolean"
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "gameId",
+        "uid",
+        "username",
+        "avatarId",
+        "color",
+        "tokens",
+        "finishedCount",
+        "connected",
+        "forfeited",
+        "lastSeenAt"
+      ]
+    },
+    "GameMessage": {
+      "title": "GameMessage",
+      "description": "In-game chat message or emoji reaction.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "participantUids": {
+          "type": "array"
+        },
+        "senderUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "senderColor": {
+          "type": "string",
+          "enum": ["red", "green", "yellow", "blue"],
+          "maxLength": 10
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["chat", "quick", "emoji"],
+          "maxLength": 12
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "gameId",
+        "participantUids",
+        "senderUid",
+        "senderName",
+        "senderColor",
+        "kind",
+        "text",
+        "createdAt"
+      ]
+    },
+    "MatchHistory": {
+      "title": "MatchHistory",
+      "description": "Completed match record owned by a player.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "ownerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "gameId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["online", "computer", "local"],
+          "maxLength": 16
+        },
+        "playerCount": {
+          "type": "number"
+        },
+        "winnerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "winnerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "winnerColor": {
+          "type": "string",
+          "enum": ["red", "green", "yellow", "blue"],
+          "maxLength": 10
+        },
+        "didWin": {
+          "type": "boolean"
+        },
+        "playerRank": {
+          "type": "number"
+        },
+        "playersSummary": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "ownerUid",
+        "gameId",
+        "mode",
+        "playerCount",
+        "winnerUid",
+        "winnerName",
+        "winnerColor",
+        "didWin",
+        "playerRank",
+        "playersSummary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Player profile and match statistics."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Private online multiplayer waiting rooms keyed by 6-char room code."
+    },
+    "/roomPlayers/{roomPlayerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Players joined in private rooms, keyed by roomId_uid."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/Game" },
+      "description": "Active and completed multiplayer Ludo game state."
+    },
+    "/gamePlayers/{gamePlayerId}": {
+      "schema": { "$ref": "#/entities/GamePlayer" },
+      "description": "Per-player token positions and connection status, keyed by gameId_uid."
+    },
+    "/games/{gameId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GameMessage" },
+      "description": "In-game chat messages and emoji reactions for a match."
+    },
+    "/matchHistory/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchHistory" },
+      "description": "Completed match history entries owned by each participant."
+    }
+  }
+}

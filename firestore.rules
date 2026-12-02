@@ -1,0 +1,519 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-Deny Everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidAvatarId(avatarId) {
+      return avatarId is string && avatarId in ['lion', 'phoenix', 'falcon', 'wolf', 'crown', 'gem'];
+    }
+
+    function isValidColor(color) {
+      return color is string && color in ['red', 'green', 'yellow', 'blue'];
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.size() >= 2 && name.size() <= 24;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll([
+        'uid', 'playerCode', 'username', 'avatarId', 'isGuest',
+        'gamesPlayed', 'gamesWon', 'gamesLost', 'lastMatchId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'playerCode', 'username', 'avatarId', 'isGuest',
+        'gamesPlayed', 'gamesWon', 'gamesLost', 'lastMatchId', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.uid)
+      && data.playerCode is string && data.playerCode.size() >= 9 && data.playerCode.size() <= 12
+      && data.playerCode.matches('^LF-[A-Z0-9]{6}$')
+      && isValidUsername(data.username)
+      && isValidAvatarId(data.avatarId)
+      && data.isGuest is bool
+      && data.gamesPlayed is int && data.gamesPlayed >= 0
+      && data.gamesWon is int && data.gamesWon >= 0
+      && data.gamesLost is int && data.gamesLost >= 0
+      && data.gamesWon + data.gamesLost <= data.gamesPlayed
+      && data.lastMatchId is string && data.lastMatchId.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll([
+        'roomId', 'hostUid', 'maxPlayers', 'status', 'gameId',
+        'playerCount', 'playerUids', 'createdAt', 'updatedAt', 'expiresAt'
+      ])
+      && data.keys().hasOnly([
+        'roomId', 'hostUid', 'maxPlayers', 'status', 'gameId',
+        'playerCount', 'playerUids', 'createdAt', 'updatedAt', 'expiresAt'
+      ])
+      && isValidRoomCode(data.roomId)
+      && isValidId(data.hostUid)
+      && data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 4
+      && data.status is string && data.status in ['waiting', 'playing', 'closed', 'expired']
+      && data.gameId is string && data.gameId.size() <= 128
+      && data.playerCount is int && data.playerCount >= 0 && data.playerCount <= 4
+      && data.playerUids is list && data.playerUids.size() <= 4
+      && (data.playerUids.size() == 0 || data.playerUids[0] is string)
+      && data.playerCount == data.playerUids.size()
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp
+      && data.expiresAt is timestamp;
+    }
+
+    function isValidRoomPlayer(data) {
+      return data.keys().hasAll([
+        'roomId', 'uid', 'username', 'avatarId', 'color',
+        'seatIndex', 'isHost', 'isReady', 'connected', 'joinedAt', 'lastSeenAt'
+      ])
+      && data.keys().hasOnly([
+        'roomId', 'uid', 'username', 'avatarId', 'color',
+        'seatIndex', 'isHost', 'isReady', 'connected', 'joinedAt', 'lastSeenAt'
+      ])
+      && isValidRoomCode(data.roomId)
+      && isValidId(data.uid)
+      && isValidUsername(data.username)
+      && isValidAvatarId(data.avatarId)
+      && isValidColor(data.color)
+      && data.seatIndex is int && data.seatIndex >= 0 && data.seatIndex <= 3
+      && data.isHost is bool
+      && data.isReady is bool
+      && data.connected is bool
+      && data.joinedAt is timestamp
+      && data.lastSeenAt is timestamp;
+    }
+
+    function isValidGame(data) {
+      return data.keys().hasAll([
+        'gameId', 'roomId', 'hostUid', 'status', 'playerOrder', 'playerUids',
+        'currentTurnColor', 'currentTurnUid', 'turnPhase', 'diceValue',
+        'consecutiveSixes', 'turnSequence', 'lastActionText', 'lastRollNonce',
+        'winnerColor', 'winnerUid', 'rankings', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'gameId', 'roomId', 'hostUid', 'status', 'playerOrder', 'playerUids',
+        'currentTurnColor', 'currentTurnUid', 'turnPhase', 'diceValue',
+        'consecutiveSixes', 'turnSequence', 'lastActionText', 'lastRollNonce',
+        'winnerColor', 'winnerUid', 'rankings', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.gameId)
+      && isValidRoomCode(data.roomId)
+      && isValidId(data.hostUid)
+      && data.status is string && data.status in ['playing', 'finished', 'abandoned']
+      && data.playerOrder is list && data.playerOrder.size() >= 2 && data.playerOrder.size() <= 4
+      && data.playerOrder[0] is string
+      && data.playerUids is list && data.playerUids.size() >= 2 && data.playerUids.size() <= 4
+      && data.playerUids[0] is string
+      && data.playerOrder.size() == data.playerUids.size()
+      && isValidColor(data.currentTurnColor)
+      && isValidId(data.currentTurnUid)
+      && data.turnPhase is string && data.turnPhase in ['ROLL', 'MOVE', 'FINISHED']
+      && data.diceValue is int && data.diceValue >= 0 && data.diceValue <= 6
+      && data.consecutiveSixes is int && data.consecutiveSixes >= 0 && data.consecutiveSixes <= 3
+      && data.turnSequence is int && data.turnSequence >= 0
+      && data.lastActionText is string && data.lastActionText.size() <= 160
+      && data.lastRollNonce is string && data.lastRollNonce.size() <= 128
+      && data.winnerColor is string && data.winnerColor.size() <= 10
+      && data.winnerUid is string && data.winnerUid.size() <= 128
+      && data.rankings is list && data.rankings.size() <= 4
+      && (data.rankings.size() == 0 || data.rankings[0] is string)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidGamePlayer(data) {
+      return data.keys().hasAll([
+        'gameId', 'uid', 'username', 'avatarId', 'color',
+        'tokens', 'finishedCount', 'connected', 'forfeited', 'lastSeenAt'
+      ])
+      && data.keys().hasOnly([
+        'gameId', 'uid', 'username', 'avatarId', 'color',
+        'tokens', 'finishedCount', 'connected', 'forfeited', 'lastSeenAt'
+      ])
+      && isValidId(data.gameId)
+      && isValidId(data.uid)
+      && isValidUsername(data.username)
+      && isValidAvatarId(data.avatarId)
+      && isValidColor(data.color)
+      && data.tokens is list && data.tokens.size() == 4
+      && data.tokens[0] is int && data.tokens[0] >= -1 && data.tokens[0] <= 56
+      && data.tokens[1] is int && data.tokens[1] >= -1 && data.tokens[1] <= 56
+      && data.tokens[2] is int && data.tokens[2] >= -1 && data.tokens[2] <= 56
+      && data.tokens[3] is int && data.tokens[3] >= -1 && data.tokens[3] <= 56
+      && data.finishedCount is int && data.finishedCount >= 0 && data.finishedCount <= 4
+      && data.connected is bool
+      && data.forfeited is bool
+      && data.lastSeenAt is timestamp;
+    }
+
+    function isValidGameMessage(data) {
+      return data.keys().hasAll([
+        'gameId', 'participantUids', 'senderUid', 'senderName',
+        'senderColor', 'kind', 'text', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'gameId', 'participantUids', 'senderUid', 'senderName',
+        'senderColor', 'kind', 'text', 'createdAt'
+      ])
+      && isValidId(data.gameId)
+      && data.participantUids is list && data.participantUids.size() >= 2 && data.participantUids.size() <= 4
+      && data.participantUids[0] is string
+      && isValidId(data.senderUid)
+      && isValidUsername(data.senderName)
+      && isValidColor(data.senderColor)
+      && data.kind is string && data.kind in ['chat', 'quick', 'emoji']
+      && data.text is string && data.text.size() >= 1 && data.text.size() <= 140
+      && data.createdAt is timestamp;
+    }
+
+    function isValidMatchHistory(data) {
+      return data.keys().hasAll([
+        'matchId', 'ownerUid', 'gameId', 'mode', 'playerCount',
+        'winnerUid', 'winnerName', 'winnerColor', 'didWin',
+        'playerRank', 'playersSummary', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'matchId', 'ownerUid', 'gameId', 'mode', 'playerCount',
+        'winnerUid', 'winnerName', 'winnerColor', 'didWin',
+        'playerRank', 'playersSummary', 'createdAt'
+      ])
+      && isValidId(data.matchId)
+      && isValidId(data.ownerUid)
+      && isValidId(data.gameId)
+      && data.mode is string && data.mode in ['online', 'computer', 'local']
+      && data.playerCount is int && data.playerCount >= 2 && data.playerCount <= 4
+      && data.winnerUid is string && data.winnerUid.size() >= 1 && data.winnerUid.size() <= 128
+      && isValidUsername(data.winnerName)
+      && isValidColor(data.winnerColor)
+      && data.didWin is bool
+      && data.playerRank is int && data.playerRank >= 1 && data.playerRank <= 4
+      && data.playersSummary is list && data.playersSummary.size() >= 2 && data.playersSummary.size() <= 4
+      && data.playersSummary[0] is string && data.playersSummary[0].size() <= 64
+      && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().gamesPlayed == 0
+        && incoming().gamesWon == 0
+        && incoming().gamesLost == 0
+        && incoming().lastMatchId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().playerCode == existing().playerCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Profile update (name, avatar, guest upgrade)
+          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'avatarId', 'isGuest', 'updatedAt'])
+          ||
+          // Action 2: Match stat increment coupled atomically with a new matchHistory document
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['gamesPlayed', 'gamesWon', 'gamesLost', 'lastMatchId', 'updatedAt'])
+            && incoming().gamesPlayed == existing().gamesPlayed + 1
+            && (incoming().gamesWon == existing().gamesWon || incoming().gamesWon == existing().gamesWon + 1)
+            && (incoming().gamesLost == existing().gamesLost || incoming().gamesLost == existing().gamesLost + 1)
+            && incoming().lastMatchId != ''
+            && incoming().lastMatchId != existing().lastMatchId
+            && existsAfter(/databases/$(database)/documents/matchHistory/$(incoming().lastMatchId))
+          )
+        );
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidRoomCode(roomId);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.playerUids;
+
+      allow create: if isSignedIn()
+        && isValidRoomCode(roomId)
+        && isValidRoom(incoming())
+        && incoming().roomId == roomId
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().gameId == ''
+        && incoming().playerCount == 1
+        && incoming().playerUids.size() == 1
+        && incoming().playerUids[0] == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().expiresAt > request.time
+        && existsAfter(/databases/$(database)/documents/roomPlayers/$(roomId + '_' + request.auth.uid));
+
+      allow update: if isSignedIn()
+        && isValidRoomCode(roomId)
+        && isValidRoom(incoming())
+        && existing().status == 'waiting'
+        && incoming().roomId == existing().roomId
+        && incoming().hostUid == existing().hostUid
+        && incoming().maxPlayers == existing().maxPlayers
+        && incoming().createdAt == existing().createdAt
+        && incoming().expiresAt == existing().expiresAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Player joining waiting room
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['playerCount', 'playerUids', 'updatedAt'])
+            && request.time < existing().expiresAt
+            && !(request.auth.uid in existing().playerUids)
+            && existing().playerCount < existing().maxPlayers
+            && incoming().playerCount == existing().playerCount + 1
+            && request.auth.uid in incoming().playerUids
+            && incoming().playerUids.hasAll(existing().playerUids)
+            && existsAfter(/databases/$(database)/documents/roomPlayers/$(roomId + '_' + request.auth.uid))
+          )
+          ||
+          // Action 2: Player leaving waiting room
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['playerCount', 'playerUids', 'updatedAt'])
+            && request.auth.uid in existing().playerUids
+            && request.auth.uid != existing().hostUid
+            && !(request.auth.uid in incoming().playerUids)
+            && incoming().playerCount == existing().playerCount - 1
+            && existing().playerUids.hasAll(incoming().playerUids)
+            && !existsAfter(/databases/$(database)/documents/roomPlayers/$(roomId + '_' + request.auth.uid))
+          )
+          ||
+          // Action 3: Host starts the match
+          (
+            request.auth.uid == existing().hostUid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'gameId', 'updatedAt'])
+            && incoming().status == 'playing'
+            && existing().playerCount >= 2
+            && isValidId(incoming().gameId)
+            && existsAfter(/databases/$(database)/documents/games/$(incoming().gameId))
+          )
+          ||
+          // Action 4: Host closes the room
+          (
+            request.auth.uid == existing().hostUid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && incoming().status == 'closed'
+          )
+        );
+    }
+
+    match /roomPlayers/{roomPlayerId} {
+      allow get: if isSignedIn()
+        && isValidId(roomPlayerId)
+        && (
+          resource.data.uid == request.auth.uid
+          || request.auth.uid in get(/databases/$(database)/documents/rooms/$(resource.data.roomId)).data.playerUids
+        );
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(roomPlayerId)
+        && isValidRoomPlayer(incoming())
+        && incoming().uid == request.auth.uid
+        && roomPlayerId == incoming().roomId + '_' + request.auth.uid
+        && incoming().joinedAt == request.time
+        && incoming().lastSeenAt == request.time
+        && existsAfter(/databases/$(database)/documents/rooms/$(incoming().roomId))
+        && request.auth.uid in getAfter(/databases/$(database)/documents/rooms/$(incoming().roomId)).data.playerUids;
+
+      allow update: if isSignedIn()
+        && isValidId(roomPlayerId)
+        && isValidRoomPlayer(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().roomId == existing().roomId
+        && incoming().uid == existing().uid
+        && incoming().color == existing().color
+        && incoming().seatIndex == existing().seatIndex
+        && incoming().isHost == existing().isHost
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().lastSeenAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isReady', 'connected', 'lastSeenAt']);
+
+      allow delete: if isSignedIn()
+        && isValidId(roomPlayerId)
+        && (
+          existing().uid == request.auth.uid
+          || get(/databases/$(database)/documents/rooms/$(existing().roomId)).data.hostUid == request.auth.uid
+        );
+    }
+
+    match /games/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId) && request.auth.uid in resource.data.playerUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.playerUids;
+
+      allow create: if isSignedIn()
+        && isValidId(gameId)
+        && isValidGame(incoming())
+        && incoming().gameId == gameId
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'playing'
+        && incoming().turnPhase == 'ROLL'
+        && incoming().turnSequence == 0
+        && incoming().diceValue == 0
+        && incoming().consecutiveSixes == 0
+        && incoming().winnerColor == ''
+        && incoming().winnerUid == ''
+        && incoming().rankings.size() == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/rooms/$(incoming().roomId))
+        && get(/databases/$(database)/documents/rooms/$(incoming().roomId)).data.hostUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/rooms/$(incoming().roomId)).data.status == 'playing'
+        && getAfter(/databases/$(database)/documents/rooms/$(incoming().roomId)).data.gameId == gameId;
+
+      allow update: if isSignedIn()
+        && isValidId(gameId)
+        && isValidGame(incoming())
+        && existing().status == 'playing'
+        && request.auth.uid in existing().playerUids
+        && incoming().gameId == existing().gameId
+        && incoming().roomId == existing().roomId
+        && incoming().hostUid == existing().hostUid
+        && incoming().playerOrder == existing().playerOrder
+        && incoming().playerUids == existing().playerUids
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().turnSequence == existing().turnSequence + 1
+        && (
+          // Action 1: Active turn player rolls dice, moves token, passes turn, or finishes match
+          (
+            request.auth.uid == existing().currentTurnUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'currentTurnColor', 'currentTurnUid', 'turnPhase',
+              'diceValue', 'consecutiveSixes', 'turnSequence', 'lastActionText',
+              'lastRollNonce', 'winnerColor', 'winnerUid', 'rankings', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Non-turn participant forfeits (cannot self-declare winner or alter dice)
+          (
+            request.auth.uid != existing().currentTurnUid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'turnPhase', 'turnSequence', 'lastActionText',
+              'winnerColor', 'winnerUid', 'rankings', 'updatedAt'
+            ])
+            && incoming().diceValue == existing().diceValue
+            && incoming().consecutiveSixes == existing().consecutiveSixes
+            && incoming().currentTurnUid == existing().currentTurnUid
+            && incoming().currentTurnColor == existing().currentTurnColor
+            && incoming().winnerUid != request.auth.uid
+            && existsAfter(/databases/$(database)/documents/gamePlayers/$(gameId + '_' + request.auth.uid))
+            && getAfter(/databases/$(database)/documents/gamePlayers/$(gameId + '_' + request.auth.uid)).data.forfeited == true
+          )
+        );
+    }
+
+    match /gamePlayers/{gamePlayerId} {
+      allow get: if isSignedIn()
+        && isValidId(gamePlayerId)
+        && request.auth.uid in get(/databases/$(database)/documents/games/$(resource.data.gameId)).data.playerUids;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(gamePlayerId)
+        && isValidGamePlayer(incoming())
+        && gamePlayerId == incoming().gameId + '_' + incoming().uid
+        && incoming().tokens == [-1, -1, -1, -1]
+        && incoming().finishedCount == 0
+        && incoming().forfeited == false
+        && incoming().lastSeenAt == request.time
+        && existsAfter(/databases/$(database)/documents/games/$(incoming().gameId))
+        && getAfter(/databases/$(database)/documents/games/$(incoming().gameId)).data.hostUid == request.auth.uid
+        && incoming().uid in getAfter(/databases/$(database)/documents/games/$(incoming().gameId)).data.playerUids;
+
+      allow update: if isSignedIn()
+        && isValidId(gamePlayerId)
+        && isValidGamePlayer(incoming())
+        && incoming().gameId == existing().gameId
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().avatarId == existing().avatarId
+        && incoming().color == existing().color
+        && (
+          // Action 1: Owner updates presence or forfeits
+          (
+            existing().uid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['connected', 'forfeited', 'lastSeenAt'])
+            && incoming().lastSeenAt == request.time
+          )
+          ||
+          // Action 2: Current turn player updates token positions atomically with game turnSequence
+          (
+            get(/databases/$(database)/documents/games/$(existing().gameId)).data.status == 'playing'
+            && get(/databases/$(database)/documents/games/$(existing().gameId)).data.currentTurnUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['tokens', 'finishedCount'])
+            && getAfter(/databases/$(database)/documents/games/$(existing().gameId)).data.turnSequence
+               == get(/databases/$(database)/documents/games/$(existing().gameId)).data.turnSequence + 1
+          )
+        );
+    }
+
+    match /games/{gameId}/messages/{messageId} {
+      allow get: if isSignedIn()
+        && isValidId(gameId)
+        && isValidId(messageId)
+        && request.auth.uid in get(/databases/$(database)/documents/games/$(gameId)).data.playerUids;
+      allow list: if isSignedIn()
+        && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn()
+        && isValidId(gameId)
+        && isValidId(messageId)
+        && isValidGameMessage(incoming())
+        && incoming().gameId == gameId
+        && incoming().senderUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/games/$(gameId))
+        && request.auth.uid in get(/databases/$(database)/documents/games/$(gameId)).data.playerUids
+        && incoming().participantUids == get(/databases/$(database)/documents/games/$(gameId)).data.playerUids;
+    }
+
+    match /matchHistory/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) && resource.data.ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(matchId)
+        && isValidMatchHistory(incoming())
+        && incoming().matchId == matchId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time;
+    }
+  }
+}

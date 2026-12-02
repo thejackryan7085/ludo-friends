@@ -1,0 +1,6 @@
+{
+  "name": "LUDO FRIENDS",
+  "description": "Online multiplayer 2D Ludo game with private rooms, AI bots, real-time sync, and player profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
