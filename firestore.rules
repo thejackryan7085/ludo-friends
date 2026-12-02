@@ -303,6 +303,7 @@ service cloud.firestore {
         && (
           resource.data.uid == request.auth.uid
           || request.auth.uid in get(/databases/$(database)/documents/rooms/$(resource.data.roomId)).data.playerUids
+          || get(/databases/$(database)/documents/rooms/$(resource.data.roomId)).data.status == 'waiting'
         );
       allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
 
