@@ -109,29 +109,57 @@ export function buildEngineStateFromDocs(
   };
 }
 
+/**
+ * Local fallback roll for environments where the server dice endpoint
+ * is unavailable (e.g. static hosting on GitHub Pages, which has no
+ * /api/dice/roll route). Uses the Web Crypto API; rejection sampling
+ * removes the tiny modulo bias of `value % 6`.
+ */
+function rollLocalDice(): { roll: number; rollNonce: string } {
+  const values = new Uint32Array(1);
+  let value = 0;
+  do {
+    crypto.getRandomValues(values);
+    value = values[0];
+  } while (value >= 4294967292);
+  const nonceValues = new Uint32Array(4);
+  crypto.getRandomValues(nonceValues);
+  return {
+    roll: (value % 6) + 1,
+    rollNonce: `local-${Array.from(nonceValues, (v) => v.toString(16).padStart(8, '0')).join('')}`,
+  };
+}
+
 async function requestServerDiceRoll(): Promise<{ roll: number; rollNonce: string }> {
   const user = auth.currentUser;
   if (!user) throw new Error('Must be signed in to roll online.');
   const idToken = await user.getIdToken();
+  try {
+    const res = await fetch('/api/dice/roll', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
 
-  const res = await fetch('/api/dice/roll', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
-  });
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || 'Server dice generation failed.');
+    }
 
-  if (!res.ok) {
-    const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(errBody.error || 'Server dice generation failed.');
+    const data = (await res.json()) as { roll: number; rollNonce: string };
+    if (!Number.isInteger(data.roll) || data.roll < 1 || data.roll > 6) {
+      throw new Error('Invalid dice result returned from server.');
+    }
+    return data;
+  } catch (err) {
+    // Static hosting (GitHub Pages) has no /api/dice/roll endpoint, so
+    // the server roll fails there. Fall back to a local secure roll and
+    // continue through the same commit path as a server roll.
+    console.warn('Server dice unavailable; falling back to local secure roll.', err);
+    return rollLocalDice();
   }
-
-  const data = (await res.json()) as { roll: number; rollNonce: string };
-  if (!Number.isInteger(data.roll) || data.roll < 1 || data.roll > 6) {
-    throw new Error('Invalid dice result returned from server.');
-  }
-  return data;
 }
 
 export async function commitOnlineDiceRoll(
